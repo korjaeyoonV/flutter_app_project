@@ -1,127 +1,139 @@
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const StudyGoalApp());
+  runApp(const WidgetLabApp());
 }
 
-class StudyGoal {
-  final String title;
-  bool isDone;
-
-  StudyGoal({required this.title, this.isDone = false});
-}
-
-class StudyGoalApp extends StatelessWidget {
-  const StudyGoalApp({super.key});
+class WidgetLabApp extends StatelessWidget {
+  const WidgetLabApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp(
       debugShowCheckedModeBanner: false,
-      home: StudyGoalScreen(),
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.teal),
+      home: const WidgetLabScreen(),
     );
   }
 }
 
-class StudyGoalScreen extends StatefulWidget {
-  const StudyGoalScreen({super.key});
+class WidgetLabScreen extends StatefulWidget {
+  const WidgetLabScreen({super.key});
 
   @override
-  State<StudyGoalScreen> createState() => _StudyGoalScreenState();
+  State<WidgetLabScreen> createState() => _WidgetLabScreenState();
 }
 
-class _StudyGoalScreenState extends State<StudyGoalScreen> {
-  final TextEditingController _controller = TextEditingController();
-  final List<StudyGoal> _goals = [];
-  String? _errorMessage;
+class _WidgetLabScreenState extends State<WidgetLabScreen> {
+  bool _showUrgentOnly = false;
+  String _statusMessage = '전체 항목을 보고 있습니다.';
 
-  void _addGoal() {
-    final text = _controller.text.trim();
-    if (text.isEmpty) {
-      setState(() {
-        _errorMessage = '목표를 입력해 주세요';
-      });
-      return;
-    }
+  final _items = [
+    {'name': '우유 1L', 'daysLeft': 1, 'urgent': true},
+    {'name': '계란 10구', 'daysLeft': 2, 'urgent': true},
+    {'name': '양파 2개', 'daysLeft': 7, 'urgent': false},
+    {'name': '사과 3개', 'daysLeft': 10, 'urgent': false},
+  ];
+
+  void _toggleFilter() {
     setState(() {
-      _goals.add(StudyGoal(title: text));
-      _controller.clear();
-      _errorMessage = null;
+      _showUrgentOnly = !_showUrgentOnly;
+      _statusMessage = _showUrgentOnly
+          ? '임박 항목만 필터링해서 보고 있습니다.'
+          : '전체 항목을 보고 있습니다.';
     });
   }
 
-  void _toggleGoal(int index) {
+  void _selectItem(String name, int daysLeft) {
     setState(() {
-      _goals[index].isDone = !_goals[index].isDone;
+      _statusMessage = '$name 선택됨 (남은 기간: $daysLeft일)';
     });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final doneCount = _goals.where((g) => g.isDone).length;
+    final visibleItems = _showUrgentOnly
+        ? _items.where((item) => item['urgent'] == true).toList()
+        : _items;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('3주차 StudyGoal 관리')),
+      appBar: AppBar(
+        title: const Text('4주차 위젯 조합 화면'),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _controller,
-                    decoration: const InputDecoration(
-                      labelText: '오늘의 학습 목표',
-                      hintText: '예: 자료구조 1장 복습',
-                      border: OutlineInputBorder(),
+            Container(
+              padding: const EdgeInsets.all(16.0),
+              decoration: BoxDecoration(
+                color: Colors.teal.shade50,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.kitchen, size: 36, color: Colors.teal),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '냉장고 재료 요약 보드',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(_statusMessage),
+                      ],
                     ),
                   ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '표시 개수: ${visibleItems.length}개',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: _addGoal,
-                  child: const Text('추가'),
+                ElevatedButton.icon(
+                  onPressed: _toggleFilter,
+                  icon: Icon(
+                    _showUrgentOnly ? Icons.list : Icons.filter_alt,
+                  ),
+                  label: Text(_showUrgentOnly ? '전체 보기' : '임박만 보기'),
                 ),
               ],
             ),
-            if (_errorMessage != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8.0),
-                child: Text(
-                  _errorMessage!,
-                  style: const TextStyle(color: Colors.red),
-                ),
-              ),
-            const SizedBox(height: 16),
-            Text(
-              '진행 현황: 완료 $doneCount개 / 전체 ${_goals.length}개',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const Divider(),
+            const Divider(height: 24),
             Expanded(
               child: ListView.builder(
-                itemCount: _goals.length,
+                itemCount: visibleItems.length,
                 itemBuilder: (context, index) {
-                  final goal = _goals[index];
-                  return CheckboxListTile(
-                    title: Text(
-                      goal.title,
-                      style: TextStyle(
-                        decoration: goal.isDone
-                            ? TextDecoration.lineThrough
-                            : TextDecoration.none,
+                  final item = visibleItems[index];
+                  final bool isUrgent = item['urgent'] as bool;
+                  final String name = item['name'] as String;
+                  final int daysLeft = item['daysLeft'] as int;
+
+                  return Card(
+                    child: ListTile(
+                      leading: Icon(
+                        isUrgent
+                            ? Icons.warning_amber_rounded
+                            : Icons.check_circle_outline,
+                        color: isUrgent ? Colors.orange : Colors.green,
                       ),
+                      title: Text(name),
+                      subtitle: Text('남은 기간: $daysLeft일'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _selectItem(name, daysLeft),
                     ),
-                    value: goal.isDone,
-                    onChanged: (_) => _toggleGoal(index),
                   );
                 },
               ),
