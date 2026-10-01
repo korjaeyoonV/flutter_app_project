@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_app_project/main.dart';
 
 void main() {
-  testWidgets('WidgetLabApp smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(const WidgetLabApp());
-    expect(find.text('냉장고 재료 요약 보드'), findsOneWidget);
+  testWidgets('IngredientStateApp smoke test', (WidgetTester tester) async {
+    await tester.pumpWidget(const IngredientStateApp());
+    expect(find.text('남은 재료: 3개 / 사용 완료: 0개'), findsOneWidget);
   });
 }
