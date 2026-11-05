@@ -1,86 +1,159 @@
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const NoticeAsyncApp());
+  runApp(const FridgeEmptyApp());
 }
 
-class NoticeAsyncApp extends StatelessWidget {
-  const NoticeAsyncApp({super.key});
+class Ingredient {
+  final String id;
+  final String name;
+  final int daysLeft;
+  bool isUsed;
+
+  Ingredient({
+    required this.id,
+    required this.name,
+    required this.daysLeft,
+    this.isUsed = false,
+  });
+}
+
+class FridgeEmptyApp extends StatelessWidget {
+  const FridgeEmptyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.indigo),
-      home: const NoticeScreen(),
+      title: '비워야 할 재료',
+      theme: ThemeData(useMaterial3: true, colorSchemeSeed: Colors.green),
+      home: const FridgeHomeScreen(),
     );
   }
 }
 
-class NoticeScreen extends StatefulWidget {
-  const NoticeScreen({super.key});
+class FridgeHomeScreen extends StatefulWidget {
+  const FridgeHomeScreen({super.key});
 
   @override
-  State<NoticeScreen> createState() => _NoticeScreenState();
+  State<FridgeHomeScreen> createState() => _FridgeHomeScreenState();
 }
 
-class _NoticeScreenState extends State<NoticeScreen> {
-  bool _isLoading = false;
-  bool _simulateError = false;
-  String? _errorMessage;
-  List<String> _notices = [];
-  int _requestCount = 0;
+class _FridgeHomeScreenState extends State<FridgeHomeScreen> {
+  final _ingredients = [
+    Ingredient(id: '1', name: '우유 1L', daysLeft: 1),
+    Ingredient(id: '2', name: '계란 10구', daysLeft: 2),
+    Ingredient(id: '3', name: '두부 1모', daysLeft: 0),
+    Ingredient(id: '4', name: '양파 2개', daysLeft: 6),
+  ];
 
-  @override
-  void initState() {
-    super.initState();
-    _loadNotices();
+  void _openAddDialog() {
+    final nameController = TextEditingController();
+    int selectedDays = 2;
+    String? errorText;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: const Text('새 재료 등록'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      labelText: '재료 이름',
+                      hintText: '예: 대파 1단',
+                      errorText: errorText,
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text('남은 유통기한: $selectedDays일 후 만료'),
+                  Slider(
+                    value: selectedDays.toDouble(),
+                    min: 0,
+                    max: 14,
+                    divisions: 14,
+                    label: '$selectedDays일',
+                    onChanged: (val) {
+                      setDialogState(() {
+                        selectedDays = val.round();
+                      });
+                    },
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('취소'),
+                ),
+                ElevatedButton(
+                  onPressed: () {
+                    final trimmed = nameController.text.trim();
+                    if (trimmed.isEmpty) {
+                      setDialogState(() {
+                        errorText = '재료 이름을 입력해 주세요.';
+                      });
+                      return;
+                    }
+                    setState(() {
+                      _ingredients.add(
+                        Ingredient(
+                          id: DateTime.now().millisecondsSinceEpoch.toString(),
+                          name: trimmed,
+                          daysLeft: selectedDays,
+                        ),
+                      );
+                    });
+                    Navigator.pop(dialogContext);
+                  },
+                  child: const Text('등록'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
-  Future<List<String>> _fetchMockNotices({required bool shouldFail}) async {
-    await Future.delayed(const Duration(seconds: 2));
-    if (shouldFail) {
-      throw Exception('서버 응답 시간 초과: 공지사항을 불러오지 못했습니다.');
-    }
-    return [
-      '[공지] 12주차 중간발표 자료 제출 안내',
-      '[공지] 기말고사 시연 영상 1분 규격 안내',
-      '[안내] 개인 GitHub 저장소 README 학번 표기 확인',
-    ];
-  }
-
-  Future<void> _loadNotices() async {
-    // 중복 클릭 방지: 이미 로딩 중이면 새 요청을 차단
-    if (_isLoading) return;
-
+  void _toggleUsed(Ingredient target) {
     setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-      _requestCount += 1;
+      target.isUsed = !target.isUsed;
     });
+  }
 
-    try {
-      final result = await _fetchMockNotices(shouldFail: _simulateError);
-      if (!mounted) return;
-      setState(() {
-        _notices = result;
-        _isLoading = false;
-      });
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _errorMessage = e.toString().replaceFirst('Exception: ', '');
-        _notices = [];
-        _isLoading = false;
-      });
-    }
+  String _formatDDay(int days) {
+    if (days < 0) return '기한 경과';
+    if (days == 0) return '오늘 만료';
+    return 'D-$days';
   }
 
   @override
   Widget build(BuildContext context) {
+    final activeItems = _ingredients.where((e) => !e.isUsed).toList()
+      ..sort((a, b) => a.daysLeft.compareTo(b.daysLeft));
+    final urgentCount = activeItems.where((e) => e.daysLeft <= 2).length;
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('6주차 비동기 공지 앱'),
+        title: const Text('비워야 할 재료'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12.0),
+            child: FilledButton.icon(
+              onPressed: _openAddDialog,
+              icon: const Icon(Icons.add),
+              label: const Text('재료 추가'),
+            ),
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(16.0),
@@ -88,107 +161,68 @@ class _NoticeScreenState extends State<NoticeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Card(
-              color: Colors.indigo.shade50,
+              color: Colors.green.shade50,
               child: Padding(
-                padding: const EdgeInsets.all(12.0),
+                padding: const EdgeInsets.all(16.0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '누적 요청 횟수: $_requestCount회',
+                      '오늘 비워야 할 임박 재료: $urgentCount개',
                       style: const TextStyle(
-                        fontSize: 16,
+                        fontSize: 18,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('실패 시뮬레이션 모드'),
-                        Switch(
-                          value: _simulateError,
-                          onChanged: _isLoading
-                              ? null
-                              : (val) {
-                                  setState(() {
-                                    _simulateError = val;
-                                  });
-                                },
-                        ),
-                      ],
-                    ),
-                    ElevatedButton.icon(
-                      // 로딩 중에는 버튼을 비활성화(null)하여 중복 요청 차단
-                      onPressed: _isLoading ? null : _loadNotices,
-                      icon: const Icon(Icons.refresh),
-                      label: Text(_isLoading ? '불러오는 중...' : '공지 새로고침'),
-                    ),
+                    const SizedBox(height: 4),
+                    Text('전체 보유 재료 ${activeItems.length}개 · 유통기한 임박순 자동 정렬'),
                   ],
                 ),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             Expanded(
-              child: _buildBodyState(),
+              child: ListView.builder(
+                itemCount: activeItems.length,
+                itemBuilder: (context, index) {
+                  final item = activeItems[index];
+                  final isUrgent = item.daysLeft <= 2;
+                  return Card(
+                    child: ListTile(
+                      leading: CircleAvatar(
+                        backgroundColor: isUrgent
+                            ? Colors.orange.shade100
+                            : Colors.green.shade100,
+                        child: Text(
+                          _formatDDay(item.daysLeft),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                            color: isUrgent
+                                ? Colors.deepOrange
+                                : Colors.green.shade900,
+                          ),
+                        ),
+                      ),
+                      title: Text(
+                        item.name,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        isUrgent ? '우선 소진 권장 재료' : '보관 여유 있음',
+                      ),
+                      trailing: OutlinedButton(
+                        onPressed: () => _toggleUsed(item),
+                        child: const Text('사용 완료'),
+                      ),
+                    ),
+                  );
+                },
+              ),
             ),
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildBodyState() {
-    if (_isLoading) {
-      return const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 12),
-            Text('공지사항을 불러오는 중입니다...'),
-          ],
-        ),
-      );
-    }
-
-    if (_errorMessage != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.error_outline, color: Colors.red, size: 48),
-            const SizedBox(height: 8),
-            Text(
-              _errorMessage!,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.red),
-            ),
-            const SizedBox(height: 12),
-            ElevatedButton(
-              onPressed: () {
-                setState(() {
-                  _simulateError = false;
-                });
-                _loadNotices();
-              },
-              child: const Text('다시 시도'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return ListView.builder(
-      itemCount: _notices.length,
-      itemBuilder: (context, index) {
-        return Card(
-          child: ListTile(
-            leading: const Icon(Icons.campaign, color: Colors.indigo),
-            title: Text(_notices[index]),
-          ),
-        );
-      },
     );
   }
 }
