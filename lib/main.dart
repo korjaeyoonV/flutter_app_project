@@ -22,11 +22,13 @@ class Recipe {
   final String title;
   final List<String> requiredIngredients;
   final String cookingTime;
+  final List<String> steps;
 
   const Recipe({
     required this.title,
     required this.requiredIngredients,
     required this.cookingTime,
+    required this.steps,
   });
 }
 
@@ -66,21 +68,39 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       title: '두부 계란 부침',
       requiredIngredients: ['두부', '계란'],
       cookingTime: '10분',
+      steps: [
+        '1. 두부를 한입 크기로 썰어 키친타월로 물기를 제거합니다.',
+        '2. 계란을 풀어 소금 한 꼬집을 넣고 두부에 계란물을 입힙니다.',
+        '3. 중약불 팬에 기름을 두르고 앞뒤로 노릇하게 부쳐 완성합니다.',
+      ],
     ),
     Recipe(
       title: '양파 계란 덮밥',
       requiredIngredients: ['양파', '계란', '간장'],
       cookingTime: '15분',
+      steps: [
+        '1. 양파를 얇게 채 썰어 팬에서 투명해질 때까지 볶습니다.',
+        '2. 간장 1큰술과 물 3큰술을 넣고 끓이다가 풀어둔 계란을 붓습니다.',
+        '3. 계란이 반숙으로 익으면 따뜻한 밥 위에 올려 마무리합니다.',
+      ],
     ),
     Recipe(
       title: '우유 달걀 푸딩',
       requiredIngredients: ['우유', '계란', '설탕'],
       cookingTime: '20분',
+      steps: [
+        '1. 계란과 설탕을 잘 섞은 뒤 따뜻한 우유를 조금씩 부어 젓습니다.',
+        '2. 체에 한 번 걸러 컵에 담고 랩을 씌워 전자레인지에 2분 조리합니다.',
+      ],
     ),
     Recipe(
       title: '두부 양파 된장찌개',
       requiredIngredients: ['두부', '양파', '된장', '대파'],
       cookingTime: '20분',
+      steps: [
+        '1. 물에 된장을 풀고 깍둑썰기한 양파를 먼저 넣어 끓입니다.',
+        '2. 양파가 익으면 두부와 대파를 넣고 5분간 더 끓여 완성합니다.',
+      ],
     ),
   ];
 
@@ -164,6 +184,62 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     setState(() {
       target.isUsed = !target.isUsed;
     });
+  }
+
+  void _consumeRecipeIngredients(Recipe recipe) {
+    setState(() {
+      for (final item in _ingredients) {
+        if (!item.isUsed && recipe.requiredIngredients.contains(item.name)) {
+          item.isUsed = true;
+        }
+      }
+    });
+  }
+
+  void _openRecipeDetail(Recipe recipe, List<String> matched) {
+    showModalBottomSheet(
+      context: context,
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                '${recipe.title} (${recipe.cookingTime})',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...recipe.steps.map(
+                (step) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6.0),
+                  child: Text(step),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: matched.isEmpty
+                    ? null
+                    : () {
+                        _consumeRecipeIngredients(recipe);
+                        Navigator.pop(sheetContext);
+                      },
+                icon: const Icon(Icons.check_circle),
+                label: Text(
+                  matched.isEmpty
+                      ? '소진할 보유 재료 없음'
+                      : '보유 재료(${matched.join(', ')}) 한 번에 사용 완료',
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   String _formatDDay(int days) {
@@ -319,7 +395,7 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             child: Padding(
               padding: const EdgeInsets.all(14.0),
               child: Text(
-                '현재 보유 재료(${activeNames.join(', ')}) 기준 맞춤 추천',
+                '현재 보유 재료(${activeNames.join(', ')}) 기준 맞춤 추천 · 카드를 눌러 조리법 확인',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
@@ -335,40 +411,44 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
                 final missing = entry['missing'] as List<String>;
 
                 return Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(14.0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              recipe.title,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => _openRecipeDetail(recipe, matched),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${recipe.title} (${recipe.cookingTime})',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                            ),
-                            Chip(
-                              label: Text(
-                                '재료 일치 ${matched.length}/${recipe.requiredIngredients.length}',
+                              Chip(
+                                label: Text(
+                                  '재료 일치 ${matched.length}/${recipe.requiredIngredients.length}',
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Text('보유 재료: ${matched.isEmpty ? '없음' : matched.join(', ')}'),
-                        Text(
-                          missing.isEmpty
-                              ? '부족 재료 없음 · 지금 바로 조리 가능!'
-                              : '부족 재료: ${missing.join(', ')}',
-                          style: TextStyle(
-                            color: missing.isEmpty ? Colors.green : Colors.red,
-                            fontWeight: FontWeight.w500,
+                            ],
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 6),
+                          Text('보유 재료: ${matched.isEmpty ? '없음' : matched.join(', ')}'),
+                          Text(
+                            missing.isEmpty
+                                ? '부족 재료 없음 · 지금 바로 조리 가능!'
+                                : '부족 재료: ${missing.join(', ')}',
+                            style: TextStyle(
+                              color: missing.isEmpty ? Colors.green : Colors.red,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
