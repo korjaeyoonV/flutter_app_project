@@ -55,13 +55,7 @@ class MainNavigationScreen extends StatefulWidget {
 
 class _MainNavigationScreenState extends State<MainNavigationScreen> {
   int _selectedIndex = 0;
-
-  final _ingredients = [
-    Ingredient(id: '1', name: '우유', daysLeft: 1),
-    Ingredient(id: '2', name: '계란', daysLeft: 2),
-    Ingredient(id: '3', name: '두부', daysLeft: 0),
-    Ingredient(id: '4', name: '양파', daysLeft: 6),
-  ];
+  late List<Ingredient> _ingredients;
 
   final _recipes = const [
     Recipe(
@@ -103,6 +97,34 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       ],
     ),
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    _ingredients = _createInitialIngredients();
+  }
+
+  List<Ingredient> _createInitialIngredients() {
+    return [
+      Ingredient(id: '1', name: '우유', daysLeft: 1),
+      Ingredient(id: '2', name: '계란', daysLeft: 2),
+      Ingredient(id: '3', name: '두부', daysLeft: 0),
+      Ingredient(id: '4', name: '양파', daysLeft: 6),
+    ];
+  }
+
+  void _resetDemoData() {
+    setState(() {
+      _ingredients = _createInitialIngredients();
+    });
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('초기 냉장고 샘플 데이터로 복원했습니다.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
 
   void _openAddDialog() {
     final nameController = TextEditingController();
@@ -180,10 +202,24 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
     );
   }
 
-  void _toggleUsed(Ingredient target) {
+  void _markAsUsedWithUndo(Ingredient target) {
     setState(() {
-      target.isUsed = !target.isUsed;
+      target.isUsed = true;
     });
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("'${target.name}' 재료를 사용 완료 처리했습니다."),
+        action: SnackBarAction(
+          label: '실행 취소',
+          onPressed: () {
+            setState(() {
+              target.isUsed = false;
+            });
+          },
+        ),
+      ),
+    );
   }
 
   void _consumeRecipeIngredients(Recipe recipe) {
@@ -194,6 +230,12 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
         }
       }
     });
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("'${recipe.title}' 요리에 사용된 보유 재료를 모두 비웠습니다."),
+      ),
+    );
   }
 
   void _openRecipeDetail(Recipe recipe, List<String> matched) {
@@ -258,6 +300,11 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
       appBar: AppBar(
         title: const Text('비워야 할 재료'),
         actions: [
+          IconButton(
+            tooltip: '샘플 데이터 초기화',
+            onPressed: _resetDemoData,
+            icon: const Icon(Icons.restart_alt),
+          ),
           if (_selectedIndex == 0)
             Padding(
               padding: const EdgeInsets.only(right: 12.0),
@@ -325,43 +372,47 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: ListView.builder(
-              itemCount: activeItems.length,
-              itemBuilder: (context, index) {
-                final item = activeItems[index];
-                final isUrgent = item.daysLeft <= 2;
-                return Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: isUrgent
-                          ? Colors.orange.shade100
-                          : Colors.green.shade100,
-                      child: Text(
-                        _formatDDay(item.daysLeft),
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: isUrgent
-                              ? Colors.deepOrange
-                              : Colors.green.shade900,
+            child: activeItems.isEmpty
+                ? const Center(
+                    child: Text('냉장고의 모든 재료를 비웠습니다! 상단 초기화 아이콘으로 복원할 수 있습니다.'),
+                  )
+                : ListView.builder(
+                    itemCount: activeItems.length,
+                    itemBuilder: (context, index) {
+                      final item = activeItems[index];
+                      final isUrgent = item.daysLeft <= 2;
+                      return Card(
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: isUrgent
+                                ? Colors.orange.shade100
+                                : Colors.green.shade100,
+                            child: Text(
+                              _formatDDay(item.daysLeft),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: isUrgent
+                                    ? Colors.deepOrange
+                                    : Colors.green.shade900,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            item.name,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: Text(
+                            isUrgent ? '우선 소진 권장 재료' : '보관 여유 있음',
+                          ),
+                          trailing: OutlinedButton(
+                            onPressed: () => _markAsUsedWithUndo(item),
+                            child: const Text('사용 완료'),
+                          ),
                         ),
-                      ),
-                    ),
-                    title: Text(
-                      item.name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      isUrgent ? '우선 소진 권장 재료' : '보관 여유 있음',
-                    ),
-                    trailing: OutlinedButton(
-                      onPressed: () => _toggleUsed(item),
-                      child: const Text('사용 완료'),
-                    ),
+                      );
+                    },
                   ),
-                );
-              },
-            ),
           ),
         ],
       ),
@@ -395,7 +446,9 @@ class _MainNavigationScreenState extends State<MainNavigationScreen> {
             child: Padding(
               padding: const EdgeInsets.all(14.0),
               child: Text(
-                '현재 보유 재료(${activeNames.join(', ')}) 기준 맞춤 추천 · 카드를 눌러 조리법 확인',
+                activeNames.isEmpty
+                    ? '보유 중인 재료가 없습니다. 냉장고에 재료를 추가해 주세요.'
+                    : '현재 보유 재료(${activeNames.join(', ')}) 기준 맞춤 추천 · 카드를 눌러 조리법 확인',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ),
